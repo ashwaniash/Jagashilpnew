@@ -1,0 +1,6 @@
+{
+  "name": "Jagashilp — Personalised & Customised Gifting",
+  "description": "Shop handmade, hand-painted custom keychains, mugs, tote bags, T-shirts, fridge magnets and curated gift hampers with dedicated SEO-optimised product pages, customer reviews, offers and secure Razorpay checkout.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

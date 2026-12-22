@@ -1,0 +1,477 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile (PII-isolated)",
+      "description": "Private customer account profile containing PII, strictly restricted to the owning user or an admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the customer."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Customer display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified Google account email."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional customer phone number."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional Google profile photo URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "SavedAddress": {
+      "title": "Saved Delivery Address",
+      "description": "Customer delivery address stored privately under the user's subcollection.",
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Address label such as Home, Work, or Other."
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Receiver full name."
+        },
+        "address": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300,
+          "description": "Street address line."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "City name."
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "State name."
+        },
+        "pincode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[0-9]{6}$",
+          "description": "6-digit Indian pincode."
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "Whether this address is the default delivery address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["customerId", "label", "address", "city", "pincode", "isDefault", "createdAt", "updatedAt"]
+    },
+    "Wishlist": {
+      "title": "Customer Wishlist",
+      "description": "Saved product IDs for a customer.",
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productIds": {
+          "type": "array",
+          "description": "Bounded list of up to 100 wishlisted product IDs."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["customerId", "productIds", "updatedAt"]
+    },
+    "Order": {
+      "title": "Customer Order",
+      "description": "Customer order record mirrored to Firestore for fast order history and tracking.",
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 15
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "customerAddress": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 350
+        },
+        "customerCity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "customerState": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "customerPincode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[0-9]{6}$"
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of up to 30 ordered item objects."
+        },
+        "addons": {
+          "type": "array",
+          "description": "Bounded list of up to 10 gift add-on objects."
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "discount": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["pending", "paid", "failed"]
+        },
+        "orderStatus": {
+          "type": "string",
+          "enum": ["new", "processing", "shipped", "delivered", "cancelled"]
+        },
+        "shiprocketAwb": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "customerId",
+        "customerName",
+        "customerPhone",
+        "customerAddress",
+        "customerCity",
+        "customerPincode",
+        "items",
+        "subtotal",
+        "discount",
+        "total",
+        "paymentStatus",
+        "orderStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportTicket": {
+      "title": "Customer Support Ticket",
+      "description": "Support or replacement request raised by a signed-in customer.",
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 15
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "orderRef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "issueType": {
+          "type": "string",
+          "enum": ["Replace", "Refund", "Return", "Other"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 1500
+        },
+        "adminReply": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "in_progress", "resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "customerId",
+        "customerName",
+        "customerPhone",
+        "issueType",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductReview": {
+      "title": "Product Review",
+      "description": "Customer review for a Jagashilp product. Readable publicly, writable only by verified signed-in customers.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 1500
+        },
+        "verifiedPurchase": {
+          "type": "boolean"
+        },
+        "helpfulCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "productId",
+        "authorId",
+        "reviewerName",
+        "rating",
+        "title",
+        "comment",
+        "verifiedPurchase",
+        "helpfulCount",
+        "createdAt"
+      ]
+    },
+    "AdminProduct": {
+      "title": "Admin Managed Product / Override",
+      "description": "Catalog product added or overridden from the /admin panel. Publicly readable, writable only by verified admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "type": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "price": { "type": "number" },
+        "mrp": { "type": "number" },
+        "best": { "type": "boolean" },
+        "customisable": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "highlight": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "productBadge": { "type": "string", "maxLength": 40 },
+        "customTagLabel": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "customisationFee": { "type": "number" },
+        "weightGrams": { "type": "number" },
+        "photoUploadEnabled": { "type": "boolean" },
+        "photoUploadMax": { "type": "integer" },
+        "noteEnabled": { "type": "boolean" },
+        "noteFields": { "type": "array", "description": "Up to 10 note field labels." },
+        "tags": { "type": "array", "description": "Up to 20 tag keys." },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "type", "price", "mrp", "best", "customisable", "active", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "Storefront Site Configuration",
+      "description": "Global storefront announcement, contact details, delivery defaults, and category overrides managed by admins.",
+      "type": "object",
+      "properties": {
+        "announcementActive": { "type": "boolean" },
+        "announcementText": { "type": "string", "maxLength": 200 },
+        "heroTitle": { "type": "string", "maxLength": 120 },
+        "heroSubtitle": { "type": "string", "maxLength": 300 },
+        "heroCtaText": { "type": "string", "maxLength": 40 },
+        "heroImageUrl": { "type": "string", "maxLength": 600 },
+        "supportPhone": { "type": "string", "maxLength": 25 },
+        "supportEmail": { "type": "string", "maxLength": 160 },
+        "pickupPincode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "preferredCourier": { "type": "string", "maxLength": 40 },
+        "freeDeliveryLabel": { "type": "string", "maxLength": 80 },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array", "description": "Up to 50 category items when configKey is categories." },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedBy", "updatedAt"]
+    },
+    "Coupon": {
+      "title": "Discount Coupon",
+      "description": "Promotional coupon code managed by verified admins.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "discountType": { "type": "string", "enum": ["percent", "flat"] },
+        "discountValue": { "type": "number" },
+        "minOrder": { "type": "number" },
+        "maxDiscount": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "title", "discountType", "discountValue", "minOrder", "active", "updatedBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "PII-isolated customer profile document strictly accessible only by the owner."
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/SavedAddress" },
+      "description": "Customer saved delivery addresses strictly owned by userId."
+    },
+    "/wishlists/{userId}": {
+      "schema": { "$ref": "#/entities/Wishlist" },
+      "description": "Customer saved product IDs synced across devices."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders queried strictly by customerId."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer support tickets queried strictly by customerId."
+    },
+    "/productReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ProductReview" },
+      "description": "Public product reviews authored by verified signed-in users."
+    },
+    "/adminProducts/{productId}": {
+      "schema": { "$ref": "#/entities/AdminProduct" },
+      "description": "Admin-managed products and overrides applied live over the base catalog."
+    },
+    "/siteConfig/{configKey}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Storefront settings (store) and category list overrides (categories)."
+    },
+    "/coupons/{code}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Promotional discount coupons managed by verified admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "type": "object" },
+      "description": "Server-managed admin allowlist documents; never writable from client SDK."
+    }
+  }
+}
