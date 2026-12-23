@@ -24,7 +24,7 @@ import type {
   SupportTicket,
 } from '../types/store';
 
-export const PRIMARY_ADMIN_EMAIL = 'jagashilpsupport@gmail.com';
+export const PRIMARY_ADMIN_EMAIL = 'v8xmedia@gmail.com';
 const COUPON_REGEX = /^[A-Z0-9_-]{3,24}$/;
 const PINCODE_REGEX = /^[0-9]{6}$/;
 

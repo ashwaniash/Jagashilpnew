@@ -476,7 +476,7 @@ export function AdminSettingsTab({ adminUid, initialConfig, onRefresh, onNotify 
               maxLength={160}
               value={form.support_email}
               onChange={(e) => setForm({ ...form, support_email: e.target.value })}
-              placeholder="jagashilpsupport@gmail.com"
+              placeholder="v8xmedia@gmail.com"
               className="w-full h-10 px-3 text-sm border border-[#DDDDDD] rounded-lg focus:outline-none focus:border-[#E60023]"
             />
           </label>

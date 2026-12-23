@@ -15,7 +15,7 @@
 2. **Cross-User PII Read:** User A attempts `get` on `/users/userB/private/info`.
 3. **Blanket Order List Scraping:** User A runs `getDocs(collection(db, "orders"))` without `where("customerId", "==", userA.uid)`.
 4. **Shadow Field Injection on Profile:** User A writes `/users/userA/private/info` with extra ghost field `isAdmin: true`.
-5. **Unverified Email Admin Spoof:** User with `email: "jagashilpsupport@gmail.com"` and `email_verified: false` tries to read another user's order.
+5. **Unverified Email Admin Spoof:** User with `email: "v8xmedia@gmail.com"` and `email_verified: false` tries to read another user's order.
 6. **Status Shortcutting on Order Create:** User A creates an order with `orderStatus: "delivered"` or `paymentStatus: "paid"`.
 7. **Terminal State Mutation:** User A updates an order already in `delivered` state.
 8. **Admin Reply Tampering:** User A updates their ticket with `affectedKeys: ["adminReply"]`.
