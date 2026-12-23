@@ -152,7 +152,7 @@ export function GiftFinderModal() {
       className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="AI Gift Finder"
+      aria-label="Jaga"
     >
       <div className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" onClick={closeGiftFinder} />
 
@@ -160,11 +160,16 @@ export function GiftFinderModal() {
         {/* Header */}
         <div className="px-5 py-4 bg-[#E60023] text-white flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5 text-white" />
+            <div className="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+              <img
+                src="/assets/aistudio/Gemini_Generated_Image_5ea71759b9f623ac_9519ffea.png"
+                alt="Jaga"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain animate-ai-finder-logo"
+              />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-extrabold leading-tight truncate">AI Gift Finder</h2>
+              <h2 className="text-base font-extrabold leading-tight truncate">Jaga</h2>
               <p className="text-[11px] text-white/85 truncate">
                 Ask in English or Hinglish for instant Jagashilp picks
               </p>
@@ -173,7 +178,7 @@ export function GiftFinderModal() {
           <button
             type="button"
             onClick={closeGiftFinder}
-            aria-label="Close Gift Finder"
+            aria-label="Close Jaga"
             className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 transition-colors"
           >
             <X className="w-4 h-4 text-white" />
@@ -206,7 +211,7 @@ export function GiftFinderModal() {
               <button
                 type="submit"
                 disabled={loading}
-                aria-label="Get AI gift suggestions"
+                aria-label="Ask Jaga for gift suggestions"
                 className="w-9 h-9 rounded-xl bg-[#E60023] hover:bg-[#AD081B] disabled:opacity-60 text-white flex items-center justify-center shrink-0 transition-colors"
               >
                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
@@ -258,7 +263,7 @@ export function GiftFinderModal() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#E60023] uppercase tracking-wide">
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>AI Picks For You</span>
+                    <span>Jaga&rsquo;s Picks For You</span>
                   </span>
                   <button
                     type="button"
@@ -474,7 +479,7 @@ export function GiftFinderModal() {
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                <span>{hasResults ? 'Find More Picks' : 'Suggest Gifts with AI'}</span>
+                <span>{hasResults ? 'Ask Jaga for More' : 'Ask Jaga'}</span>
               </>
             )}
           </button>

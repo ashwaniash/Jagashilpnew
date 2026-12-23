@@ -6,12 +6,12 @@ import {
   MoreHorizontal,
   Search,
   ShoppingCart,
-  Sparkles,
   User,
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatINR, getCategoryPath } from '../lib/slug';
+import { JagaSlidingLabel } from './JagaSlidingLabel';
 import { ProductImage } from './ProductImage';
 
 export function Header() {
@@ -236,10 +236,16 @@ export function Header() {
             <button
               type="button"
               onClick={openGiftFinder}
-              className="hidden sm:inline-flex items-center gap-1.5 h-10 sm:h-11 px-4 rounded-xl bg-white hover:bg-[#FFF2F2] text-[#1A1A1A] text-sm font-bold shrink-0 shadow-xs transition-colors whitespace-nowrap"
+              className="hidden sm:inline-flex group items-center gap-1.5 h-10 sm:h-11 pl-2 pr-3 rounded-xl bg-white hover:bg-[#FFF2F2] text-[#1A1A1A] text-sm font-bold shrink-0 shadow-xs transition-colors whitespace-nowrap"
             >
-              <Sparkles className="w-4 h-4 text-[#E60023] shrink-0" />
-              <span>Finder</span>
+              <img
+                src="/assets/aistudio/Gemini_Generated_Image_5ea71759b9f623ac_9519ffea.png"
+                alt="Jaga"
+                referrerPolicy="no-referrer"
+                className="w-7 h-7 object-contain shrink-0 animate-ai-finder-logo group-hover:scale-110 transition-transform"
+              />
+              <JagaSlidingLabel />
+              <span className="sr-only">Hi, I’m Jaga — here to help you find your gift</span>
             </button>
           </div>
 

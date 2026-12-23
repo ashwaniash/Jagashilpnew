@@ -213,7 +213,7 @@ async function startServer() {
   app.post('/api/gift-finder', async (req: Request, res: Response) => {
     if (!process.env.GEMINI_API_KEY) {
       res.status(503).json({
-        error: 'AI Gift Finder is not configured yet. Please check your Gemini API key in Settings > Secrets.',
+        error: 'Jaga is not configured yet. Please check your Gemini API key in Settings > Secrets.',
       });
       return;
     }
@@ -269,7 +269,7 @@ async function startServer() {
         model: 'gemini-helium',
         store: false,
         system_instruction:
-          'You are the Jagashilp Gift Finder assistant for an Indian personalised & handmade gifting store. ' +
+          'You are Jaga, the friendly gifting assistant for Jagashilp, an Indian personalised & handmade gifting store. ' +
           'Recommend the best 3 to 5 gifts strictly from the provided catalog JSON using their EXACT "id" strings. ' +
           'Never invent products or IDs. Match the customer’s language vibe (English or polite Hinglish if they wrote in Hinglish/Hindi). ' +
           'Write a brief, warm 1-2 sentence summary and a concise 1-line reason for each recommended gift explaining why it fits.',
@@ -343,11 +343,11 @@ async function startServer() {
         fallbackApplied: candidatePool.length === 0,
       });
     } catch (err) {
-      console.error('Gift Finder Gemini error:', err);
-      const message = err instanceof Error ? err.message : 'AI Gift Finder error';
+      console.error('Jaga Gemini error:', err);
+      const message = err instanceof Error ? err.message : 'Jaga error';
       if (message.includes('429') || message.includes('RESOURCE_EXHAUSTED')) {
         res.status(429).json({
-          error: 'Gift Finder is busy right now (quota limit reached). Please try again in a moment.',
+          error: 'Jaga is busy right now (quota limit reached). Please try again in a moment.',
         });
         return;
       }

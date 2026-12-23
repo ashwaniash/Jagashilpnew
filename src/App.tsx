@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { CheckCircle2, Sparkles } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { AccountDrawers } from './components/AccountDrawers';
 import { CartCheckoutDrawers } from './components/CartCheckoutDrawers';
 import { CatalogView } from './components/CatalogView';
@@ -10,6 +10,7 @@ import { GiftFinderModal } from './components/GiftFinderModal';
 import { HamperCustomiseDrawers } from './components/HamperCustomiseDrawers';
 import { Header } from './components/Header';
 import { HomeView } from './components/HomeView';
+import { JagaSlidingLabel } from './components/JagaSlidingLabel';
 import { ProductPage } from './components/ProductPage';
 import { AdminPanel } from './components/admin/AdminPanel';
 import { StoreProvider, useStore } from './context/StoreContext';
@@ -59,13 +60,21 @@ function FloatingFinderButton() {
     <button
       type="button"
       onClick={openGiftFinder}
-      aria-label="Open AI Gift Finder"
-      className={`sm:hidden fixed right-4 z-[35] inline-flex items-center gap-1.5 px-4 py-3 rounded-full bg-[#E60023] hover:bg-[#AD081B] active:scale-95 text-white text-xs font-extrabold shadow-[0_6px_22px_rgba(230,0,35,0.42)] ring-2 ring-white transition-all ${
+      aria-label="Open Jaga"
+      className={`sm:hidden fixed right-4 z-[35] group inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1.5 rounded-full bg-[#E60023] hover:bg-[#AD081B] active:scale-95 text-white text-xs font-extrabold shadow-[0_6px_22px_rgba(230,0,35,0.42)] ring-2 ring-white transition-all ${
         isProductPage ? 'bottom-[78px]' : 'bottom-5'
       }`}
     >
-      <Sparkles className="w-4 h-4 shrink-0" />
-      <span>AI Finder</span>
+      <span className="w-7 h-7 rounded-full bg-white p-0.5 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
+        <img
+          src="/assets/aistudio/Gemini_Generated_Image_5ea71759b9f623ac_9519ffea.png"
+          alt="Jaga"
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-contain animate-ai-finder-logo group-hover:scale-110 transition-transform"
+        />
+      </span>
+      <JagaSlidingLabel compact />
+      <span className="sr-only">Hi, I’m Jaga — here to help you find your gift</span>
     </button>
   );
 }
