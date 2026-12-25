@@ -7,8 +7,6 @@ import type {
   Product,
 } from '../types/store';
 
-export const SUPABASE_URL = 'https://eyokoflhamibueoxbqwx.supabase.co';
-export const SUPABASE_ANON_KEY = 'sb_publishable_FcybQttvdd_6ghB3PW2PKQ_zkLCzwyQ';
 export const RAZORPAY_KEY_ID = 'rzp_live_TYH5HRqACg3gPC';
 export const CANONICAL_SITE_URL = 'https://jagashilp.in';
 

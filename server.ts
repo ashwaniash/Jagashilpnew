@@ -1,9 +1,9 @@
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createClient } from '@supabase/supabase-js';
 import { GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -11,12 +11,32 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
-
-const SUPABASE_URL = 'https://eyokoflhamibueoxbqwx.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_FcybQttvdd_6ghB3PW2PKQ_zkLCzwyQ';
 const DEFAULT_CANONICAL = 'https://jagashilp.in';
 
-const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+interface FirebaseClientCfg {
+  projectId?: string;
+  apiKey?: string;
+  firestoreDatabaseId?: string;
+}
+
+const firebaseCfg: FirebaseClientCfg = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(path.resolve(__dirname, 'firebase-applet-config.json'), 'utf-8')) as FirebaseClientCfg;
+  } catch {
+    return {};
+  }
+})();
+
+const seedRaw = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(path.resolve(__dirname, 'src/data/catalogSeed.json'), 'utf-8')) as {
+      products?: Array<Record<string, unknown>>;
+      main_categories?: Array<Record<string, unknown>>;
+    };
+  } catch {
+    return {};
+  }
+})();
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
@@ -63,9 +83,58 @@ const FALLBACK_CATEGORIES: CatalogCategory[] = [
   { type: 'Fridge Magnet', label: 'Fridge Magnets' },
 ];
 
+function unwrapFirestoreValue(val: Record<string, unknown> | undefined): unknown {
+  if (!val) return undefined;
+  if ('stringValue' in val) return String(val.stringValue);
+  if ('integerValue' in val) return Number(val.integerValue);
+  if ('doubleValue' in val) return Number(val.doubleValue);
+  if ('booleanValue' in val) return Boolean(val.booleanValue);
+  if ('nullValue' in val) return null;
+  if ('arrayValue' in val) {
+    const arr = (val.arrayValue as { values?: Array<Record<string, unknown>> })?.values || [];
+    return arr.map((item) => unwrapFirestoreValue(item));
+  }
+  if ('mapValue' in val) {
+    const fields = (val.mapValue as { fields?: Record<string, Record<string, unknown>> })?.fields || {};
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(fields)) {
+      out[k] = unwrapFirestoreValue(v);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+const SEED_PRODUCTS: CatalogProduct[] =
+  Array.isArray(seedRaw.products) && seedRaw.products.length > 0
+    ? seedRaw.products
+        .filter((p) => p.active !== false)
+        .map((p) => ({
+          id: String(p.id),
+          name: String(p.name || 'Product'),
+          type: String(p.category || p.type || 'Gift'),
+          price: Number(p.price) || 0,
+          mrp: Number(p.mrp) || Number(p.price) || 0,
+          image_url: p.image_url ? String(p.image_url) : null,
+          description: p.description ? String(p.description) : '',
+          customisable: Boolean(p.customisable),
+          best: Boolean(p.best),
+          tags: Array.isArray(p.tags) ? p.tags.map(String) : [],
+        }))
+    : FALLBACK_PRODUCTS;
+
+const SEED_CATEGORIES: CatalogCategory[] =
+  Array.isArray(seedRaw.main_categories) && seedRaw.main_categories.length > 0
+    ? seedRaw.main_categories
+        .filter((c) => c.active !== false)
+        .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
+        .map((c) => ({ type: String(c.type || ''), label: String(c.label || c.type || '') }))
+        .filter((c) => c.type.length > 0)
+    : FALLBACK_CATEGORIES;
+
 let cache: { products: CatalogProduct[]; categories: CatalogCategory[]; fetchedAt: number } = {
-  products: FALLBACK_PRODUCTS,
-  categories: FALLBACK_CATEGORIES,
+  products: SEED_PRODUCTS,
+  categories: SEED_CATEGORIES,
   fetchedAt: 0,
 };
 
@@ -75,38 +144,108 @@ async function getCatalog() {
   if (Date.now() - cache.fetchedAt < CACHE_TTL_MS && cache.fetchedAt > 0) {
     return cache;
   }
-  try {
-    const [prodRes, catRes] = await Promise.all([
-      sb
-        .from('products')
-        .select('id,name,category,price,mrp,image_url,description,customisable,best,tags')
-        .eq('active', true)
-        .order('sort_order'),
-      sb.from('main_categories').select('type,label').eq('active', true).order('sort_order'),
-    ]);
-    const products: CatalogProduct[] =
-      prodRes.data && prodRes.data.length > 0
-        ? prodRes.data.map((p: Record<string, unknown>) => ({
-            id: String(p.id),
-            name: String(p.name || 'Product'),
-            type: String(p.category || 'Gift'),
-            price: Number(p.price) || 0,
-            mrp: Number(p.mrp) || Number(p.price) || 0,
-            image_url: p.image_url ? String(p.image_url) : null,
-            description: p.description ? String(p.description) : '',
-            customisable: Boolean(p.customisable),
-            best: Boolean(p.best),
-            tags: Array.isArray(p.tags) ? p.tags.map(String) : [],
-          }))
-        : FALLBACK_PRODUCTS;
+  let products = [...SEED_PRODUCTS];
+  let categories = [...SEED_CATEGORIES];
 
-    const categories: CatalogCategory[] =
-      catRes.data && catRes.data.length > 0 ? (catRes.data as CatalogCategory[]) : FALLBACK_CATEGORIES;
+  if (firebaseCfg.projectId && firebaseCfg.firestoreDatabaseId && firebaseCfg.apiKey) {
+    const fsBase = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseCfg.projectId)}/databases/${encodeURIComponent(firebaseCfg.firestoreDatabaseId)}/documents`;
+    const keyQ = `?key=${encodeURIComponent(firebaseCfg.apiKey)}`;
+    try {
+      const [prodRes, catRes] = await Promise.all([
+        fetch(`${fsBase}:runQuery${keyQ}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            structuredQuery: { from: [{ collectionId: 'adminProducts' }], limit: 200 },
+          }),
+        }),
+        fetch(`${fsBase}/siteConfig/categories${keyQ}`),
+      ]);
 
-    cache = { products, categories, fetchedAt: Date.now() };
-  } catch {
-    cache.fetchedAt = Date.now();
+      if (prodRes.ok) {
+        const rows = (await prodRes.json()) as Array<{ document?: { fields?: Record<string, Record<string, unknown>> } }>;
+        const overrides = rows
+          .filter((r) => Boolean(r.document?.fields))
+          .map((r) => {
+            const f = r.document!.fields!;
+            return {
+              id: String(unwrapFirestoreValue(f.id) || ''),
+              name: String(unwrapFirestoreValue(f.name) || ''),
+              type: String(unwrapFirestoreValue(f.type) || 'Gift'),
+              price: Number(unwrapFirestoreValue(f.price) || 0),
+              mrp: Number(unwrapFirestoreValue(f.mrp) || 0),
+              image_url: unwrapFirestoreValue(f.imageUrl) ? String(unwrapFirestoreValue(f.imageUrl)) : null,
+              description: String(unwrapFirestoreValue(f.description) || ''),
+              customisable: Boolean(unwrapFirestoreValue(f.customisable)),
+              best: Boolean(unwrapFirestoreValue(f.best)),
+              active: unwrapFirestoreValue(f.active) !== false,
+              tags: Array.isArray(unwrapFirestoreValue(f.tags))
+                ? (unwrapFirestoreValue(f.tags) as unknown[]).map(String)
+                : [],
+            };
+          })
+          .filter((o) => o.id.length > 0);
+
+        if (overrides.length > 0) {
+          const ovMap = new Map(overrides.map((o) => [o.id, o]));
+          const seen = new Set<string>();
+          const merged: CatalogProduct[] = [];
+          for (const base of SEED_PRODUCTS) {
+            seen.add(base.id);
+            const ov = ovMap.get(base.id);
+            if (!ov) {
+              merged.push(base);
+            } else if (ov.active) {
+              merged.push({
+                id: ov.id,
+                name: ov.name || base.name,
+                type: ov.type || base.type,
+                price: ov.price,
+                mrp: ov.mrp >= ov.price ? ov.mrp : ov.price,
+                image_url: ov.image_url || base.image_url,
+                description: ov.description || base.description,
+                customisable: ov.customisable,
+                best: ov.best,
+                tags: ov.tags.length > 0 ? ov.tags : base.tags,
+              });
+            }
+          }
+          for (const ov of overrides) {
+            if (!seen.has(ov.id) && ov.active) {
+              merged.unshift({
+                id: ov.id,
+                name: ov.name,
+                type: ov.type,
+                price: ov.price,
+                mrp: ov.mrp >= ov.price ? ov.mrp : ov.price,
+                image_url: ov.image_url,
+                description: ov.description,
+                customisable: ov.customisable,
+                best: ov.best,
+                tags: ov.tags,
+              });
+            }
+          }
+          products = merged;
+        }
+      }
+
+      if (catRes.ok) {
+        const docJson = (await catRes.json()) as { fields?: { items?: Record<string, unknown> } };
+        const rawItems = unwrapFirestoreValue(docJson.fields?.items);
+        if (Array.isArray(rawItems) && rawItems.length > 0) {
+          categories = rawItems
+            .filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object' && (x as Record<string, unknown>).active !== false))
+            .map((c) => ({ type: String(c.type || ''), label: String(c.label || c.type || '') }))
+            .filter((c) => c.type.length > 0);
+        }
+      }
+    } catch {
+      // keep seed fallback when Firestore REST is temporarily unreachable
+    }
   }
+
+  cache = { products, categories, fetchedAt: Date.now() };
   return cache;
 }
 
@@ -209,7 +348,89 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '64kb' }));
 
-  // AI Gift Finder endpoint powered by Gemini Interactions API
+  // Razorpay server-side order creation (replaces Supabase Edge Function)
+  app.post('/api/razorpay/create-order', async (req: Request, res: Response) => {
+    const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+    if (!keyId || !keySecret) {
+      res.status(503).json({
+        success: false,
+        error: 'Online payments are not configured yet. Please add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Settings > Secrets.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const orderId = typeof body.orderId === 'string' ? body.orderId.trim().slice(0, 80) : '';
+    const amountRupees = Number(body.amountRupees);
+    if (!orderId || !Number.isFinite(amountRupees) || amountRupees < 1 || amountRupees > 500000) {
+      res.status(400).json({ success: false, error: 'Invalid order ID or amount.' });
+      return;
+    }
+
+    try {
+      const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${authHeader}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: Math.round(amountRupees * 100),
+          currency: 'INR',
+          receipt: orderId.slice(0, 40),
+          notes: { store_order_id: orderId },
+        }),
+      });
+      const data = (await rzpRes.json()) as { id?: string; error?: { description?: string } };
+      if (!rzpRes.ok || !data.id) {
+        res.status(502).json({
+          success: false,
+          error: data.error?.description || 'Failed to create Razorpay order.',
+        });
+        return;
+      }
+      res.status(200).json({ success: true, razorpay_order_id: data.id });
+    } catch {
+      res.status(502).json({ success: false, error: 'Could not reach Razorpay gateway.' });
+    }
+  });
+
+  // Razorpay server-side HMAC-SHA256 payment signature verification
+  app.post('/api/razorpay/verify-payment', (req: Request, res: Response) => {
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+    if (!keySecret) {
+      res.status(503).json({
+        success: false,
+        error: 'Payment verification secret (RAZORPAY_KEY_SECRET) is not configured in Settings > Secrets.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const orderId = typeof body.razorpay_order_id === 'string' ? body.razorpay_order_id.trim() : '';
+    const paymentId = typeof body.razorpay_payment_id === 'string' ? body.razorpay_payment_id.trim() : '';
+    const signature = typeof body.razorpay_signature === 'string' ? body.razorpay_signature.trim() : '';
+
+    if (!orderId || !paymentId || !signature) {
+      res.status(400).json({ success: false, error: 'Missing payment verification details.' });
+      return;
+    }
+
+    const expected = crypto.createHmac('sha256', keySecret).update(`${orderId}|${paymentId}`).digest('hex');
+    const expectedBuf = Buffer.from(expected, 'utf8');
+    const sigBuf = Buffer.from(signature, 'utf8');
+    const matched = expectedBuf.length === sigBuf.length && crypto.timingSafeEqual(expectedBuf, sigBuf);
+
+    if (!matched) {
+      res.status(400).json({ success: false, error: 'Payment signature verification failed.' });
+      return;
+    }
+    res.status(200).json({ success: true });
+  });
+
+  // Jaga gifting assistant endpoint powered by Gemini Interactions API
   app.post('/api/gift-finder', async (req: Request, res: Response) => {
     if (!process.env.GEMINI_API_KEY) {
       res.status(503).json({

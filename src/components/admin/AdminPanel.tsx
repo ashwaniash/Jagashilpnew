@@ -30,7 +30,7 @@ import {
   fetchSiteStoreConfig,
 } from '../../lib/adminApi';
 import { auth, signInWithFirebaseGoogle, signOutFirebase } from '../../lib/firebase';
-import { fetchMainCategories, fetchProducts } from '../../lib/supabase';
+import { fetchBaseCategories, fetchBaseProducts } from '../../lib/catalogData';
 import { formatINR } from '../../lib/slug';
 import type {
   AdminProductOverride,
@@ -160,9 +160,9 @@ export function AdminPanel({ onExitToStore, onStoreDataChanged }: AdminPanelProp
         fetchAllTicketsAdmin(),
         fetchAllReviewsAdmin(),
         fetchAllCouponsAdmin(),
-        fetchProducts(),
+        fetchBaseProducts(),
         fetchAdminProductsPublic(),
-        fetchMainCategories(),
+        fetchBaseCategories(),
         fetchSiteCategoriesConfig(),
         fetchSiteStoreConfig(),
       ]);

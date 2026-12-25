@@ -80,7 +80,7 @@ export function AdminProductsTab({
   }, [adminOverrides]);
 
   const rows = useMemo(() => {
-    const list: { product: Product; active: boolean; source: 'supabase' | 'override' | 'custom' }[] = [];
+    const list: { product: Product; active: boolean; source: 'seed' | 'override' | 'custom' }[] = [];
     const seen = new Set<string>();
 
     for (const p of baseProducts) {
@@ -113,7 +113,7 @@ export function AdminProductsTab({
           source: 'override',
         });
       } else {
-        list.push({ product: p, active: true, source: 'supabase' });
+        list.push({ product: p, active: true, source: 'seed' });
       }
     }
 
@@ -393,7 +393,7 @@ export function AdminProductsTab({
                       <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"
-                          onClick={() => openEdit(product, active, source !== 'supabase')}
+                          onClick={() => openEdit(product, active, source !== 'seed')}
                           title="Edit product"
                           className="w-8 h-8 rounded-md hover:bg-[#F0F0F0] flex items-center justify-center text-[#444444]"
                         >
@@ -407,7 +407,7 @@ export function AdminProductsTab({
                         >
                           {active ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
-                        {source !== 'supabase' && (
+                        {source !== 'seed' && (
                           confirmDeleteId === product.id ? (
                             <div className="inline-flex items-center gap-1 ml-1">
                               <button

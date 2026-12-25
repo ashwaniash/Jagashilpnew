@@ -10,18 +10,16 @@ import {
   PRODUCTS_FALLBACK,
 } from '../data/constants';
 import {
+  fetchBaseCategories,
+  fetchBaseProducts,
   fetchCategorySections,
   fetchFeelings,
   fetchGiftImages,
   fetchGiftRecipients,
-  fetchMainCategories,
   fetchOccasions,
-  fetchProducts,
   fetchPromoTiles,
   fetchSiteImages,
-  sb,
-  uploadCustomerPhoto,
-} from '../lib/supabase';
+} from '../lib/catalogData';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
   auth,
@@ -346,8 +344,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refreshCatalog = useCallback(async () => {
     const [prods, cats, recips, gImgs, feels, occs, sImgs, promos, catSecs, adminProds, catOv, siteCfg] =
       await Promise.all([
-        fetchProducts(),
-        fetchMainCategories(),
+        fetchBaseProducts(),
+        fetchBaseCategories(),
         fetchGiftRecipients(),
         fetchGiftImages(),
         fetchFeelings(),
@@ -383,8 +381,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const [prods, cats, recips, gImgs, feels, occs, sImgs, promos, catSecs, adminProds, catOv, siteCfg] =
           await Promise.all([
-            fetchProducts(),
-            fetchMainCategories(),
+            fetchBaseProducts(),
+            fetchBaseCategories(),
             fetchGiftRecipients(),
             fetchGiftImages(),
             fetchFeelings(),
@@ -814,24 +812,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const verifyAndCompletePayment = useCallback(
     async (orderId: string, response: RazorpayResponse) => {
-      if (!sb) return;
       setPaymentLoading(true);
       setPaymentStatus({ msg: 'Verifying payment securely...', isError: false });
       try {
-        const { data, error } = await sb.functions.invoke('verify-razorpay-payment', {
-          body: {
+        const res = await fetch('/api/razorpay/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
             orderId,
             razorpay_order_id: response.razorpay_order_id,
             razorpay_payment_id: response.razorpay_payment_id,
             razorpay_signature: response.razorpay_signature,
-          },
+          }),
         });
-        if (error || !data?.success) {
-          throw new Error(data?.error || error?.message || 'Payment verification failed');
+        const data = (await res.json()) as { success?: boolean; error?: string };
+        if (!res.ok || !data?.success) {
+          throw new Error(data?.error || 'Payment verification failed');
         }
         if (currentCustomer) {
           void updateOrderPaymentInFirestore(orderId, 'paid', 'processing').catch((err) => {
-            console.error('Firestore order payment mirror failed:', err);
+            console.error('Firestore order payment update failed:', err);
           });
         }
         completeOrderSuccess(orderId);
@@ -965,7 +965,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const confirmAndPay = useCallback(async () => {
-    if (!reviewAddress || !sb) return;
+    if (!reviewAddress) return;
+    if (!currentCustomer) {
+      setPaymentStatus({
+        msg: 'Please sign in with Google before placing an order so it saves safely to your account.',
+        isError: true,
+      });
+      setActiveDrawer('account');
+      return;
+    }
+
     setPaymentLoading(true);
     setPaymentStatus(null);
 
@@ -973,11 +982,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     if (retryOrderId) {
       try {
-        const { data: rzpData, error: rzpError } = await sb.functions.invoke('create-razorpay-order', {
-          body: { orderId: retryOrderId },
+        const res = await fetch('/api/razorpay/create-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: retryOrderId, amountRupees: cartTotal }),
         });
-        if (rzpError || !rzpData?.success) {
-          throw new Error(rzpData?.error || rzpError?.message || 'Could not restart payment');
+        const rzpData = (await res.json()) as {
+          success?: boolean;
+          razorpay_order_id?: string;
+          error?: string;
+        };
+        if (!res.ok || !rzpData?.success || !rzpData.razorpay_order_id) {
+          throw new Error(rzpData?.error || 'Could not restart payment');
         }
         openRazorpayForOrder({
           orderId: retryOrderId,
@@ -1000,10 +1016,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const items = [];
-      for (const i of cart) {
+      const items = cart.map((i) => {
         const prod = i.productId ? products.find((p) => p.id === i.productId) : null;
-        const item: Record<string, unknown> = {
+        return {
           name: i.name,
           type: i.type,
           price: i.price,
@@ -1011,19 +1026,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           weight_grams: prod?.weight_grams || 150,
           customNote: i.customNote || null,
           customNotes: i.customNotes || null,
+          hasCustomPhoto: Boolean(i.customPhotoDataUrl || i.customPhotoDataUrls?.length),
         };
-        if (i.customPhotoDataUrls && i.customPhotoDataUrls.length) {
-          const uploaded: string[] = [];
-          for (const dataUrl of i.customPhotoDataUrls) {
-            uploaded.push(await uploadCustomerPhoto(dataUrl));
-          }
-          item.customPhotoPaths = uploaded;
-          item.customPhotoPath = uploaded[0];
-        } else if (i.customPhotoDataUrl) {
-          item.customPhotoPath = await uploadCustomerPhoto(i.customPhotoDataUrl);
-        }
-        items.push(item);
-      }
+      });
 
       const addons = (Object.keys(addonState) as AddonKey[])
         .filter((k) => addonState[k] > 0)
@@ -1036,55 +1041,40 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ? `${reviewAddress.address} (Landmark: ${reviewAddress.landmark})`
         : reviewAddress.address;
 
-      const { data, error } = await sb
-        .from('orders')
-        .insert({
-          // customer_id stays null in Supabase because auth is now Firebase UID
-          customer_id: null,
-          customer_name: reviewAddress.name,
-          customer_phone: customerPhone,
-          customer_address: fullAddress,
-          customer_city: reviewAddress.city,
-          customer_state: reviewAddress.state,
-          customer_pincode: reviewAddress.pincode,
-          customer_email: reviewAddress.email,
-          items,
-          addons,
-          subtotal,
-          discount,
-          total,
-          payment_status: 'pending',
-        })
-        .select()
-        .single();
-      if (error || !data) throw error || new Error('Failed to create order');
+      const orderId = `JS-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
-      if (currentCustomer) {
-        await createOrderInFirestore(currentCustomer.id, String(data.id), {
-          customerName: reviewAddress.name,
-          customerPhone,
-          customerEmail: reviewAddress.email,
-          customerAddress: fullAddress,
-          customerCity: reviewAddress.city,
-          customerState: reviewAddress.state,
-          customerPincode: reviewAddress.pincode,
-          items,
-          addons,
-          subtotal,
-          discount,
-          total,
-        });
-      }
-
-      const { data: rzpData, error: rzpError } = await sb.functions.invoke('create-razorpay-order', {
-        body: { orderId: data.id },
+      await createOrderInFirestore(currentCustomer.id, orderId, {
+        customerName: reviewAddress.name,
+        customerPhone,
+        customerEmail: reviewAddress.email,
+        customerAddress: fullAddress,
+        customerCity: reviewAddress.city,
+        customerState: reviewAddress.state,
+        customerPincode: reviewAddress.pincode,
+        items,
+        addons,
+        subtotal,
+        discount,
+        total,
       });
-      if (rzpError || !rzpData?.success) {
-        throw new Error(rzpData?.error || rzpError?.message || 'Could not start payment');
+
+      const res = await fetch('/api/razorpay/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId, amountRupees: total }),
+      });
+      const rzpData = (await res.json()) as {
+        success?: boolean;
+        razorpay_order_id?: string;
+        error?: string;
+      };
+      if (!res.ok || !rzpData?.success || !rzpData.razorpay_order_id) {
+        setRetryOrderId(orderId);
+        throw new Error(rzpData?.error || 'Could not start payment');
       }
 
       openRazorpayForOrder({
-        orderId: data.id,
+        orderId,
         razorpayOrderId: rzpData.razorpay_order_id,
         amountRupees: total,
         customer: {

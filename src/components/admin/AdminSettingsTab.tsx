@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
+import { Eye, EyeOff, Plus, Trash2, X } from 'lucide-react';
 import {
   deleteCouponAdmin,
   saveCouponAdmin,
@@ -7,7 +7,6 @@ import {
   saveSiteStoreConfig,
 } from '../../lib/adminApi';
 import { formatINR } from '../../lib/slug';
-import { uploadCategoryIcon } from '../../lib/supabase';
 import type { CategoryItem, CouponRecord, SiteStoreConfig } from '../../types/store';
 
 interface AdminCouponsTabProps {
@@ -247,39 +246,10 @@ export function AdminCategoriesTab({
   const [newLabel, setNewLabel] = useState('');
   const [newIcon, setNewIcon] = useState('');
   const [saving, setSaving] = useState(false);
-  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
 
   useEffect(() => {
     setItems(initialCategories);
   }, [initialCategories]);
-
-  const handleUploadNewIcon = async (file: File | null) => {
-    if (!file) return;
-    setUploadingKey('new');
-    try {
-      const publicUrl = await uploadCategoryIcon(file);
-      setNewIcon(publicUrl);
-      onNotify('Category icon uploaded');
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Icon upload failed', true);
-    } finally {
-      setUploadingKey(null);
-    }
-  };
-
-  const handleUploadRowIcon = async (idx: number, file: File | null) => {
-    if (!file) return;
-    setUploadingKey(`row-${idx}`);
-    try {
-      const publicUrl = await uploadCategoryIcon(file);
-      setItems((prev) => prev.map((item, i) => (i === idx ? { ...item, icon_url: publicUrl } : item)));
-      onNotify('Icon uploaded — click Save Categories to publish');
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Icon upload failed', true);
-    } finally {
-      setUploadingKey(null);
-    }
-  };
 
   const addCategory = () => {
     const type = newType.trim();
@@ -303,7 +273,7 @@ export function AdminCategoriesTab({
     setSaving(true);
     try {
       await saveSiteCategoriesConfig(adminUid, items);
-      onNotify('Categories saved to storefront');
+      onNotify('Categories saved to Firebase');
       await onRefresh();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed to save categories', true);
@@ -321,7 +291,10 @@ export function AdminCategoriesTab({
             Icon size: <strong>512 × 512 px</strong> (1:1 Transparent PNG, under 100 KB · displays at 84 × 84 px, no border)
           </span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <p className="text-xs text-[#666666] bg-[#FAFAFA] border border-[#EFEFEF] rounded-lg px-3 py-2">
+          All categories are saved directly to <strong>Firebase Firestore</strong>. Paste any direct <code>https://</code> transparent PNG link (from ImgBB, Postimages, Cloudinary, GitHub, or Firebase Storage once enabled) and click <strong>Save Categories</strong>.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <input
             value={newType}
             onChange={(e) => setNewType(e.target.value)}
@@ -334,40 +307,19 @@ export function AdminCategoriesTab({
             placeholder="Display label (e.g. Cushions)"
             className="h-10 px-3 text-sm border border-[#DDDDDD] rounded-lg focus:outline-none focus:border-[#E60023]"
           />
-          <div className="flex items-center gap-2">
-            <label className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#DDDDDD] bg-[#FAFAFA] hover:bg-[#FFF2F2] hover:border-[#E60023] text-xs font-semibold text-[#1A1A1A] cursor-pointer shrink-0 transition-colors">
-              {uploadingKey === 'new' ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E60023]" />
-              ) : (
-                <Upload className="w-3.5 h-3.5 text-[#E60023]" />
-              )}
-              <span>{uploadingKey === 'new' ? 'Uploading...' : 'Upload PNG'}</span>
-              <input
-                type="file"
-                accept="image/png,image/webp,image/jpeg"
-                className="hidden"
-                disabled={uploadingKey !== null}
-                onChange={(e) => {
-                  const file = e.target.files?.[0] || null;
-                  e.target.value = '';
-                  void handleUploadNewIcon(file);
-                }}
-              />
-            </label>
-            <input
-              value={newIcon}
-              onChange={(e) => setNewIcon(e.target.value)}
-              placeholder="or paste PNG URL"
-              className="h-10 flex-1 min-w-0 px-3 text-xs border border-[#DDDDDD] rounded-lg focus:outline-none focus:border-[#E60023]"
-            />
-          </div>
+          <input
+            value={newIcon}
+            onChange={(e) => setNewIcon(e.target.value)}
+            placeholder="Transparent PNG URL (https://...)"
+            className="h-10 px-3 text-xs border border-[#DDDDDD] rounded-lg focus:outline-none focus:border-[#E60023]"
+          />
         </div>
         {newIcon && (
           <div className="flex items-center gap-2.5 pt-1">
             <div className="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center bg-[#FAFAFA] shrink-0">
               <img src={newIcon} alt="Preview" referrerPolicy="no-referrer" className="w-full h-full object-contain" />
             </div>
-            <span className="text-xs text-[#666666] truncate flex-1">Ready to add with transparent PNG preview</span>
+            <span className="text-xs text-[#666666] truncate flex-1">Transparent PNG preview</span>
             <button
               type="button"
               onClick={() => setNewIcon('')}
@@ -407,26 +359,7 @@ export function AdminCategoriesTab({
                 }}
                 className="h-9 px-2.5 text-sm font-medium border border-[#E2E2E2] rounded-lg w-36 focus:outline-none focus:border-[#E60023]"
               />
-              <label className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border border-[#E2E2E2] bg-[#FAFAFA] hover:bg-[#FFF2F2] hover:border-[#E60023] text-xs font-semibold text-[#1A1A1A] cursor-pointer shrink-0 transition-colors">
-                {uploadingKey === `row-${idx}` ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E60023]" />
-                ) : (
-                  <Upload className="w-3.5 h-3.5 text-[#E60023]" />
-                )}
-                <span>{uploadingKey === `row-${idx}` ? 'Uploading...' : 'Upload'}</span>
-                <input
-                  type="file"
-                  accept="image/png,image/webp,image/jpeg"
-                  className="hidden"
-                  disabled={uploadingKey !== null}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] || null;
-                    e.target.value = '';
-                    void handleUploadRowIcon(idx, file);
-                  }}
-                />
-              </label>
-              <div className="relative flex items-center">
+              <div className="relative flex items-center flex-1 min-w-[200px] max-w-[340px]">
                 <input
                   value={cat.icon_url || ''}
                   onChange={(e) => {
@@ -434,8 +367,8 @@ export function AdminCategoriesTab({
                     next[idx] = { ...next[idx], icon_url: e.target.value.trim() || null };
                     setItems(next);
                   }}
-                  placeholder="or paste PNG URL"
-                  className="h-9 pl-2.5 pr-7 text-xs border border-[#E2E2E2] rounded-lg w-44 focus:outline-none focus:border-[#E60023]"
+                  placeholder="Transparent PNG URL (512×512 px)"
+                  className="h-9 w-full pl-2.5 pr-7 text-xs border border-[#E2E2E2] rounded-lg focus:outline-none focus:border-[#E60023]"
                 />
                 {cat.icon_url && (
                   <button
