@@ -69,6 +69,90 @@ export async function uploadCustomerPhoto(dataUrl: string): Promise<string> {
   return path;
 }
 
+const ALLOWED_ICON_TYPES = new Set(['image/png', 'image/webp', 'image/jpeg']);
+
+function resizeIconKeepTransparency(file: File, maxDim = 512): Promise<{ blob: Blob; contentType: string; ext: string }> {
+  const mime = file.type === 'image/webp' ? 'image/webp' : file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+  const ext = mime === 'image/webp' ? 'webp' : mime === 'image/jpeg' ? 'jpg' : 'png';
+
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const { width, height } = img;
+      // Preserve exact original bytes when already within 512x512 and reasonably small
+      if (width <= maxDim && height <= maxDim && file.size <= 300 * 1024) {
+        resolve({ blob: file, contentType: mime, ext });
+        return;
+      }
+
+      const scale = Math.min(1, maxDim / Math.max(width, height));
+      const targetW = Math.max(1, Math.round(width * scale));
+      const targetH = Math.max(1, Math.round(height * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Could not prepare image canvas'));
+        return;
+      }
+      ctx.clearRect(0, 0, targetW, targetH);
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      canvas.toBlob(
+        (blob) => {
+          if (blob) resolve({ blob, contentType: mime, ext });
+          else reject(new Error('Icon optimization failed'));
+        },
+        mime,
+        mime === 'image/png' ? undefined : 0.9
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Failed to read selected image file'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+export async function uploadCategoryIcon(file: File): Promise<string> {
+  if (!sb) throw new Error('Storage connection unavailable.');
+  if (!ALLOWED_ICON_TYPES.has(file.type)) {
+    throw new Error('Please choose a PNG, WebP, or JPG image file.');
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('Image is too large. Please keep it under 5 MB.');
+  }
+
+  const { blob, contentType, ext } = await resizeIconKeepTransparency(file, 512);
+  const filePath = `catIcon-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  const { error } = await sb.storage.from('jagashilp-images').upload(filePath, blob, {
+    contentType,
+    cacheControl: '31536000',
+    upsert: false,
+  });
+
+  if (error) {
+    const msg = error.message || 'Upload failed';
+    if (/policy|row-level|permission|unauthorized|403/i.test(msg)) {
+      throw new Error(
+        'Upload blocked by Supabase Storage policy on "jagashilp-images". Allow INSERT on that bucket or paste a direct image URL.'
+      );
+    }
+    throw new Error(msg);
+  }
+
+  const { data } = sb.storage.from('jagashilp-images').getPublicUrl(filePath);
+  if (!data?.publicUrl) {
+    throw new Error('Uploaded, but could not retrieve public image URL.');
+  }
+  return data.publicUrl;
+}
+
 export async function fetchProducts(): Promise<Product[]> {
   if (!sb) return PRODUCTS_FALLBACK;
   try {

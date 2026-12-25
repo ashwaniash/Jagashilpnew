@@ -227,13 +227,15 @@ export function HomeView() {
                   key={item.key}
                   type="button"
                   onClick={item.onClick}
-                  className="group flex flex-col items-center gap-2 shrink-0 w-[68px] sm:w-[78px] text-center"
+                  className="group flex flex-col items-center gap-2 shrink-0 w-[84px] sm:w-[96px] text-center"
                 >
                   <div
-                    className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden flex items-center justify-center transition-all duration-200 border ${
-                      item.highlight
-                        ? 'border-[#E60023]/40 bg-[#FFF2F2] group-hover:border-[#E60023]'
-                        : 'border-[#EFEFEF] bg-[#FAFAFA] group-hover:border-[#E60023]/60 group-hover:shadow-sm'
+                    className={`w-[72px] h-[72px] sm:w-[84px] sm:h-[84px] rounded-2xl flex items-center justify-center transition-transform duration-200 ${
+                      item.image
+                        ? 'bg-transparent'
+                        : item.highlight
+                          ? 'bg-[#FFF2F2]'
+                          : 'bg-[#F7F7F7]'
                     }`}
                   >
                     {item.image ? (
@@ -242,11 +244,11 @@ export function HomeView() {
                         alt={item.label}
                         referrerPolicy="no-referrer"
                         loading="lazy"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                        className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-200"
                       />
                     ) : (
                       <Icon
-                        className={`w-6 h-6 sm:w-7 sm:h-7 ${
+                        className={`w-8 h-8 sm:w-9 sm:h-9 ${
                           item.highlight ? 'text-[#E60023]' : 'text-[#444444] group-hover:text-[#E60023]'
                         }`}
                         strokeWidth={1.6}

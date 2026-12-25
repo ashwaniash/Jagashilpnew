@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
 import {
   deleteCouponAdmin,
   saveCouponAdmin,
@@ -7,6 +7,7 @@ import {
   saveSiteStoreConfig,
 } from '../../lib/adminApi';
 import { formatINR } from '../../lib/slug';
+import { uploadCategoryIcon } from '../../lib/supabase';
 import type { CategoryItem, CouponRecord, SiteStoreConfig } from '../../types/store';
 
 interface AdminCouponsTabProps {
@@ -246,10 +247,39 @@ export function AdminCategoriesTab({
   const [newLabel, setNewLabel] = useState('');
   const [newIcon, setNewIcon] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
 
   useEffect(() => {
     setItems(initialCategories);
   }, [initialCategories]);
+
+  const handleUploadNewIcon = async (file: File | null) => {
+    if (!file) return;
+    setUploadingKey('new');
+    try {
+      const publicUrl = await uploadCategoryIcon(file);
+      setNewIcon(publicUrl);
+      onNotify('Category icon uploaded');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Icon upload failed', true);
+    } finally {
+      setUploadingKey(null);
+    }
+  };
+
+  const handleUploadRowIcon = async (idx: number, file: File | null) => {
+    if (!file) return;
+    setUploadingKey(`row-${idx}`);
+    try {
+      const publicUrl = await uploadCategoryIcon(file);
+      setItems((prev) => prev.map((item, i) => (i === idx ? { ...item, icon_url: publicUrl } : item)));
+      onNotify('Icon uploaded — click Save Categories to publish');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Icon upload failed', true);
+    } finally {
+      setUploadingKey(null);
+    }
+  };
 
   const addCategory = () => {
     const type = newType.trim();
@@ -285,8 +315,13 @@ export function AdminCategoriesTab({
   return (
     <div className="space-y-5">
       <div className="bg-white border border-[#E8E8E8] rounded-xl p-5 space-y-3">
-        <h3 className="text-sm font-bold text-[#1A1A1A]">Add Category</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-sm font-bold text-[#1A1A1A]">Add Category</h3>
+          <span className="text-[11px] font-medium text-[#666666]">
+            Icon size: <strong>512 × 512 px</strong> (1:1 Transparent PNG, under 100 KB · displays at 84 × 84 px, no border)
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <input
             value={newType}
             onChange={(e) => setNewType(e.target.value)}
@@ -299,13 +334,49 @@ export function AdminCategoriesTab({
             placeholder="Display label (e.g. Cushions)"
             className="h-10 px-3 text-sm border border-[#DDDDDD] rounded-lg focus:outline-none focus:border-[#E60023]"
           />
-          <input
-            value={newIcon}
-            onChange={(e) => setNewIcon(e.target.value)}
-            placeholder="Icon URL (optional https://)"
-            className="h-10 px-3 text-sm border border-[#DDDDDD] rounded-lg focus:outline-none focus:border-[#E60023]"
-          />
+          <div className="flex items-center gap-2">
+            <label className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#DDDDDD] bg-[#FAFAFA] hover:bg-[#FFF2F2] hover:border-[#E60023] text-xs font-semibold text-[#1A1A1A] cursor-pointer shrink-0 transition-colors">
+              {uploadingKey === 'new' ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E60023]" />
+              ) : (
+                <Upload className="w-3.5 h-3.5 text-[#E60023]" />
+              )}
+              <span>{uploadingKey === 'new' ? 'Uploading...' : 'Upload PNG'}</span>
+              <input
+                type="file"
+                accept="image/png,image/webp,image/jpeg"
+                className="hidden"
+                disabled={uploadingKey !== null}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  e.target.value = '';
+                  void handleUploadNewIcon(file);
+                }}
+              />
+            </label>
+            <input
+              value={newIcon}
+              onChange={(e) => setNewIcon(e.target.value)}
+              placeholder="or paste PNG URL"
+              className="h-10 flex-1 min-w-0 px-3 text-xs border border-[#DDDDDD] rounded-lg focus:outline-none focus:border-[#E60023]"
+            />
+          </div>
         </div>
+        {newIcon && (
+          <div className="flex items-center gap-2.5 pt-1">
+            <div className="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center bg-[#FAFAFA] shrink-0">
+              <img src={newIcon} alt="Preview" referrerPolicy="no-referrer" className="w-full h-full object-contain" />
+            </div>
+            <span className="text-xs text-[#666666] truncate flex-1">Ready to add with transparent PNG preview</span>
+            <button
+              type="button"
+              onClick={() => setNewIcon('')}
+              className="text-xs font-medium text-[#DC2626] hover:underline"
+            >
+              Clear
+            </button>
+          </div>
+        )}
         <button
           type="button"
           onClick={addCategory}
@@ -319,10 +390,10 @@ export function AdminCategoriesTab({
       <div className="bg-white border border-[#E8E8E8] rounded-xl divide-y divide-[#F0F0F0]">
         {items.map((cat, idx) => (
           <div key={`${cat.type}-${idx}`} className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="w-9 h-9 rounded-lg bg-[#F5F5F5] border border-[#EFEFEF] overflow-hidden shrink-0 flex items-center justify-center text-[10px] text-[#777777]">
+            <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
+              <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 flex items-center justify-center text-[10px] font-semibold text-[#777777] bg-[#FAFAFA]">
                 {cat.icon_url ? (
-                  <img src={cat.icon_url} alt={cat.label} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                  <img src={cat.icon_url} alt={cat.label} referrerPolicy="no-referrer" className="w-full h-full object-contain" />
                 ) : (
                   cat.label.slice(0, 2).toUpperCase()
                 )}
@@ -334,8 +405,53 @@ export function AdminCategoriesTab({
                   next[idx] = { ...next[idx], label: e.target.value };
                   setItems(next);
                 }}
-                className="h-9 px-2.5 text-sm font-medium border border-[#E2E2E2] rounded-lg w-44 focus:outline-none focus:border-[#E60023]"
+                className="h-9 px-2.5 text-sm font-medium border border-[#E2E2E2] rounded-lg w-36 focus:outline-none focus:border-[#E60023]"
               />
+              <label className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border border-[#E2E2E2] bg-[#FAFAFA] hover:bg-[#FFF2F2] hover:border-[#E60023] text-xs font-semibold text-[#1A1A1A] cursor-pointer shrink-0 transition-colors">
+                {uploadingKey === `row-${idx}` ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E60023]" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5 text-[#E60023]" />
+                )}
+                <span>{uploadingKey === `row-${idx}` ? 'Uploading...' : 'Upload'}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/webp,image/jpeg"
+                  className="hidden"
+                  disabled={uploadingKey !== null}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    e.target.value = '';
+                    void handleUploadRowIcon(idx, file);
+                  }}
+                />
+              </label>
+              <div className="relative flex items-center">
+                <input
+                  value={cat.icon_url || ''}
+                  onChange={(e) => {
+                    const next = [...items];
+                    next[idx] = { ...next[idx], icon_url: e.target.value.trim() || null };
+                    setItems(next);
+                  }}
+                  placeholder="or paste PNG URL"
+                  className="h-9 pl-2.5 pr-7 text-xs border border-[#E2E2E2] rounded-lg w-44 focus:outline-none focus:border-[#E60023]"
+                />
+                {cat.icon_url && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = [...items];
+                      next[idx] = { ...next[idx], icon_url: null };
+                      setItems(next);
+                    }}
+                    title="Clear icon"
+                    className="absolute right-1.5 w-5 h-5 rounded hover:bg-[#F2F2F2] flex items-center justify-center text-[#888888]"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
               <span className="text-xs text-[#666666]">Type: {cat.type}</span>
             </div>
 
